@@ -1,0 +1,7 @@
+{
+  "name": "todoapp-set-2",
+  "version": "1.0.0",
+  "scripts": {
+    "mock": "node mock-server.js"
+  }
+}

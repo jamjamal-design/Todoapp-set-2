@@ -1,0 +1,35 @@
+#!/bin/sh
+# Versioned pre-commit hook to prevent committing secrets.
+# To enable for your repo run: git config core.hooksPath .githooks
+
+# Get list of staged files
+STAGED_FILES=$(git diff --cached --name-only)
+if [ -z "$STAGED_FILES" ]; then
+  exit 0
+fi
+
+FAIL=0
+
+for file in $STAGED_FILES; do
+  # Reject obvious filenames
+  case "$file" in
+    .env|*.env|*.pem|*.key)
+      echo "[pre-commit] Refusing to commit potential secret file: $file"
+      FAIL=1
+      ;;
+  esac
+
+  # Check file contents for common secret patterns (OpenAI/sk- and Google API keys/API key patterns)
+  if git show :"$file" 2>/dev/null | grep -E -n --line-buffered 'sk-[A-Za-z0-9]{10,}|AIza[0-9A-Za-z_-]+' >/dev/null; then
+    echo "[pre-commit] Potential secret found in staged file: $file"
+    git show :"$file" | grep -E -n 'sk-[A-Za-z0-9]{10,}|AIza[0-9A-Za-z_-]+' | sed 's/^/    /'
+    FAIL=1
+  fi
+done
+
+if [ "$FAIL" -eq 1 ]; then
+  echo "\nCommit aborted by pre-commit hook. Remove secrets or move them into an ignored .env file and try again."
+  exit 1
+fi
+
+exit 0
